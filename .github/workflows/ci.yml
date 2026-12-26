@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install (bounded pins)
+        run: |
+          pip install -r requirements-dev.txt
+          pip install -e . --no-deps
+      - name: Lint
+        run: ruff check src tests
+      - name: Tests on SYNTHETIC fixtures (no Kaggle data or secrets)
+        run: python -m pytest -q
+      - name: Notebook executes on fixture (fast budget)
+        run: |
+          python - <<'PY'
+          import os, subprocess, sys
+          # The notebook's setup cell points it at the synthetic fixture
+          # when FRAUD_DATA_PATH is unset; CI simply executes it headless.
+          env = dict(os.environ); env["FRAUD_FAST"] = "1"
+          r = subprocess.run([sys.executable, "-m", "jupyter", "nbconvert",
+                              "--to", "notebook", "--execute",
+                              "notebooks/fraud_detection.ipynb",
+                              "--output", "/tmp/executed.ipynb",
+                              "--ExecutePreprocessor.timeout=1200"],
+                             env=env)
+          raise SystemExit(r.returncode)
+          PY
+      - name: Smoke train+predict on synthetic fixture (fast budget)
+        run: |
+          python - <<'PY'
+          import sys; sys.path.insert(0, "src")
+          from credit_fraud.data import synthetic_frame
+          synthetic_frame(n=8000, fraud_rate=0.015, seed=42).to_csv("data/raw/creditcard.csv", index=False)
+          PY
+          python -m credit_fraud.train --stage all --fast --config config/config.yaml
+          python - <<'PY'
+          import sys, pandas as pd; sys.path.insert(0, "src")
+          from credit_fraud.data import synthetic_frame
+          synthetic_frame(n=500, fraud_rate=0.015, seed=99).drop(columns=["Class"]).to_csv("/tmp/batch.csv", index=False)
+          PY
+          python -m credit_fraud.predict --input /tmp/batch.csv --output /tmp/scored.csv

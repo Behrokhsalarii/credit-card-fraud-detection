@@ -1,0 +1,7 @@
+# Dev/test tooling only (not needed to train or predict).
+-r requirements.txt
+pytest>=8.0,<10.0
+ruff>=0.5,<0.19
+jupyter>=1.0,<2.0
+nbconvert>=7.0,<8.0
+ipykernel>=6.0,<7.0

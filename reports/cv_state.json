@@ -1,0 +1,15 @@
+{
+  "winner": {
+    "family": "lightgbm",
+    "strategy": "smote",
+    "ap_mean": 0.846576474936161,
+    "ap_std": 0.029860971178867598
+  },
+  "runner_up": {
+    "family": "xgboost",
+    "strategy": "none",
+    "ap_mean": 0.8458145212277242
+  },
+  "tuned_params_file": "reports/tuned_params.json",
+  "cv_wall_time_s": 5166.940657377243
+}
